@@ -1,220 +1,122 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
+import { API_KEY, URL } from "./Constants";
+import ReactMarkdown from "react-markdown";
+import LeftSidebar from "./Component/LeftSidebar";
 
-export default function PurchaseForm() {
-  const [form, setForm] = useState({
-    date: "",
-    itemName: "",
-    quantity: "",
-    unit: "pcs",
-    singlePrice: "",
-    totalPrice: "",
-    location: "",
-    storeName: "",
-    phone: "",
-  });
+const App = () => {
+  const [chats, setChats] = useState([{ title: "New Chat", messages: [] }]);
+  const [currentChat, setCurrentChat] = useState(0);
+  const [question, setQuestion] = useState("");
 
-  const [slNo, setSlNo] = useState(1);
-  const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState("");
+  const askQuestion = async () => {
+    if (!question.trim()) return;
 
-  // আপনার Google Apps Script ওয়েব অ্যাপ URL এখানে বসান
-  const SCRIPT_URL =
-    "https://script.google.com/macros/s/AKfycbwkG27hday3bk0u_JpY0Dm29FfqTbmnqw93-_c7sK65882wJrt7EeE9s0EN6qGYKmxF/exec";
+    const newMessages = [
+      ...chats[currentChat].messages,
+      { role: "user", text: question },
+      { role: "assistant", text: "Thinking..." },
+    ];
 
-  // Form load হলে Serial Number ফেচ করো
-  useEffect(() => {
-    const fetchSlNo = async () => {
-      try {
-        const res = await fetch(SCRIPT_URL, {
-          method: "GET",
-          headers: {
-            "Content-Type": "text/plain;charset=utf-8",
-          },
-        });
-        const data = await res.json();
-        if (data.status === "success") {
-          setSlNo(data.slNo + 1);
-        }
-      } catch (err) {
-        console.error("Error fetching SL No:", err);
-      }
+    // Update chat messages
+    const updatedChats = [...chats];
+    updatedChats[currentChat] = {
+      ...updatedChats[currentChat],
+      messages: newMessages,
+      title:
+        updatedChats[currentChat].messages.length === 0
+          ? question.slice(0, 20) + "..."
+          : updatedChats[currentChat].title,
     };
-    fetchSlNo();
-  }, []);
-
-  const handleChange = (e) => {
-    const { name, value } = e.target;
-    const updatedForm = { ...form, [name]: value };
-
-    if (name === "quantity" || name === "singlePrice") {
-      const qty = Number(updatedForm.quantity) || 0;
-      const price = Number(updatedForm.singlePrice) || 0;
-      updatedForm.totalPrice = qty * price;
-    }
-
-    setForm(updatedForm);
-  };
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setLoading(true);
-    setMessage("");
+    setChats(updatedChats);
+    setQuestion("");
 
     try {
-      const dataToSend = {
-        ...form,
-        singlePrice: form.singlePrice ? `${form.singlePrice} tk` : "",
-        totalPrice: form.totalPrice ? `${form.totalPrice} tk` : "",
-      };
-
-      // Content-Type পরিবর্তন করুন
-      const res = await fetch(SCRIPT_URL, {
+      const res = await fetch(`${URL}?key=${API_KEY}`, {
         method: "POST",
-        headers: {
-          "Content-Type": "text/plain;charset=utf-8",
-        },
-        body: JSON.stringify(dataToSend),
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: question }] }],
+        }),
       });
 
-      const result = await res.json();
+      const data = await res.json();
+      const reply =
+        data?.candidates?.[0]?.content?.parts?.[0]?.text ||
+        "No response from Gemini";
 
-      if (result.status === "success") {
-        setMessage(`✅ Data saved! SL No: ${result.slNo}`);
-        setSlNo(result.slNo + 1);
-      } else {
-        setMessage("❌ Error saving data!");
-      }
+      const newUpdatedChats = [...updatedChats];
+      newUpdatedChats[currentChat].messages[
+        newUpdatedChats[currentChat].messages.length - 1
+      ] = { role: "assistant", text: reply };
 
-      // ফর্ম রিসেট করুন
-      setForm({
-        date: "",
-        itemName: "",
-        quantity: "",
-        unit: "pcs",
-        singlePrice: "",
-        totalPrice: "",
-        location: "",
-        storeName: "",
-        phone: "",
-      });
+      setChats(newUpdatedChats);
     } catch (err) {
-      console.error(err);
-      setMessage("❌ Error saving data!");
+      console.error("Gemini API Error:", err);
     }
+  };
 
-    setLoading(false);
+  const handleNewChat = () => {
+    setChats([...chats, { title: "New Chat", messages: [] }]);
+    setCurrentChat(chats.length);
   };
 
   return (
-    <div className="min-h-screen bg-gray-900 flex items-center justify-center p-6">
-      <form
-        onSubmit={handleSubmit}
-        className="bg-gray-800 p-6 rounded-lg shadow-md w-full max-w-lg space-y-4"
-      >
-        <h2 className="text-xl font-bold text-white text-center mb-4">
-          Purchase Form
-        </h2>
+    <div className="flex h-screen">
+      {/* Sidebar */}
+      <LeftSidebar
+        chats={chats}
+        currentChat={currentChat}
+        onNewChat={handleNewChat}
+        onSelectChat={setCurrentChat}
+      />
 
-        {/* Serial Number Display */}
-        <p className="text-center text-green-400 font-bold">SL No: {slNo}</p>
-
-        <input
-          name="date"
-          type="date"
-          value={form.date}
-          onChange={handleChange}
-          className="p-3 w-full border border-gray-700 rounded bg-gray-900 text-white"
-          required
-        />
-
-        <input
-          name="itemName"
-          type="text"
-          placeholder="Item Name"
-          value={form.itemName}
-          onChange={handleChange}
-          className="p-3 w-full border border-gray-700 rounded bg-gray-900 text-white"
-          required
-        />
-
-        <div className="flex">
-          <input
-            name="quantity"
-            type="number"
-            placeholder="Quantity"
-            value={form.quantity}
-            onChange={handleChange}
-            className="p-3 border border-gray-700 rounded-l bg-gray-900 text-white w-2/3"
-          />
-          <select
-            name="unit"
-            value={form.unit}
-            onChange={handleChange}
-            className="p-3 border border-gray-700 rounded-r bg-gray-900 text-white w-1/3"
-          >
-            <option value="pcs">pcs</option>
-            <option value="kg">kg</option>
-            <option value="ream">ream</option>
-            <option value="liter">liter</option>
-            <option value="dozen">dozen</option>
-          </select>
+      {/* Main Chat Area */}
+      <div className="flex-1 flex flex-col bg-zinc-900 ml-0 md:ml-64">
+        {/* Messages */}
+        <div className="flex-1 overflow-y-auto p-4 text-left text-gray-200 space-y-4 mb-28">
+          {chats[currentChat].messages.length === 0 ? (
+            <p className="text-gray-500">Gemini AI will answer here...</p>
+          ) : (
+            chats[currentChat].messages.map((msg, i) => (
+              <div
+                key={i}
+                className={`p-3 rounded-xl max-w-lg ${
+                  msg.role === "user"
+                    ? "bg-zinc-700 text-white ml-auto"
+                    : "bg-zinc-700 text-gray-200 mr-auto"
+                }`}
+              >
+                <span className="font-bold block mb-1">
+                  {msg.role === "user" ? "You" : "Gemini"}:
+                </span>
+                <ReactMarkdown>{msg.text}</ReactMarkdown>
+              </div>
+            ))
+          )}
         </div>
 
-        <input
-          name="singlePrice"
-          type="number"
-          placeholder="Single Price"
-          value={form.singlePrice}
-          onChange={handleChange}
-          className="p-3 w-full border border-gray-700 rounded bg-gray-900 text-white"
-        />
-
-        <input
-          name="totalPrice"
-          type="text"
-          placeholder="Total Price"
-          value={form.totalPrice ? `${form.totalPrice} tk` : ""}
-          readOnly
-          className="p-3 w-full border border-gray-700 rounded bg-gray-700 text-white"
-        />
-
-        <input
-          name="location"
-          type="text"
-          placeholder="Location"
-          value={form.location}
-          onChange={handleChange}
-          className="p-3 w-full border border-gray-700 rounded bg-gray-900 text-white"
-        />
-
-        <input
-          name="storeName"
-          type="text"
-          placeholder="Store Name"
-          value={form.storeName}
-          onChange={handleChange}
-          className="p-3 w-full border border-gray-700 rounded bg-gray-900 text-white"
-        />
-
-        <input
-          name="phone"
-          type="text"
-          placeholder="Phone"
-          value={form.phone}
-          onChange={handleChange}
-          className="p-3 w-full border border-gray-700 rounded bg-gray-900 text-white"
-        />
-
-        <button
-          type="submit"
-          disabled={loading}
-          className="w-full p-3 bg-blue-600 text-white rounded hover:bg-blue-700"
-        >
-          {loading ? "Saving..." : "Save Data"}
-        </button>
-
-        {message && <p className="text-center text-green-400">{message}</p>}
-      </form>
+        {/* Fixed Input */}
+        <div className="fixed bottom-0 left-0 md:left-64 right-0 p-4 bg-zinc-900">
+          <div className="bg-zinc-800 w-full max-w-2xl mx-auto px-4 py-3 text-white rounded-2xl border border-zinc-600 flex items-center gap-2 shadow-lg">
+            <input
+              type="text"
+              className="w-full p-3 rounded-xl text-gray-200 outline-none bg-transparent placeholder-gray-400"
+              placeholder="Ask Gemini anything..."
+              value={question}
+              onChange={(e) => setQuestion(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && askQuestion()}
+            />
+            <button
+              onClick={askQuestion}
+              className="px-4 py-2 bg-zinc-600 hover:bg-zinc-700 rounded-xl font-medium"
+            >
+              Ask
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
   );
-}
+};
+
+export default App;
