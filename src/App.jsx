@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { API_KEY, URL } from "./Constants";
 import ReactMarkdown from "react-markdown";
-import LeftSidebar from "./Component/LeftSidebar";
+import LeftSidebar from "./Component/LeftSidebar"; // keep same path as before
 
 const App = () => {
   const [chats, setChats] = useState([{ title: "New Chat", messages: [] }]);
@@ -60,6 +60,29 @@ const App = () => {
     setCurrentChat(chats.length);
   };
 
+  // NEW: delete chat handler
+  const handleDeleteChat = (index) => {
+    // remove one chat by index
+    const newChats = chats.filter((_, i) => i !== index);
+    // ensure at least one chat remains
+    if (newChats.length === 0) {
+      setChats([{ title: "New Chat", messages: [] }]);
+      setCurrentChat(0);
+      return;
+    }
+    setChats(newChats);
+
+    // adjust currentChat index
+    if (currentChat === index) {
+      // if deleted current, set to previous if exists else zero
+      const newIndex = Math.max(0, index - 1);
+      setCurrentChat(newIndex);
+    } else if (currentChat > index) {
+      // shift currentChat left by one if it was after deleted item
+      setCurrentChat((c) => c - 1);
+    }
+  };
+
   return (
     <div className="flex h-screen">
       {/* Sidebar */}
@@ -68,6 +91,7 @@ const App = () => {
         currentChat={currentChat}
         onNewChat={handleNewChat}
         onSelectChat={setCurrentChat}
+        onDeleteChat={handleDeleteChat} // pass delete handler
       />
 
       {/* Main Chat Area */}
